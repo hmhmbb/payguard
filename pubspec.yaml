@@ -1,0 +1,29 @@
+name: payguard
+description: "PayGuard - 계약서·급여명세서 사진으로 놓친 알바비를 찾아주는 앱"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ">=1.2.0"
+  shared_preferences: ">=2.3.0"
+  image_picker: ">=1.1.0"
+  google_mlkit_text_recognition: ">=0.13.0"
+  pdf: ">=3.10.0"
+  printing: ">=5.12.0"
+  url_launcher: ">=6.3.0"
+  path_provider: ">=2.1.0"
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ">=4.0.0"
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/samples/
