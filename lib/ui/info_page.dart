@@ -4,12 +4,15 @@ import '../core/gemini_service.dart';
 import '../core/models.dart';
 import '../core/rules.dart';
 import '../state/app_state.dart';
+import '../work/work_state.dart';
 import 'theme.dart';
+import 'work/common.dart';
 
 /// 기준·정보: 법정 기준표, AI·개인정보 처리 방식, 시연 도구
 class InfoPage extends StatelessWidget {
-  const InfoPage({super.key, required this.state});
+  const InfoPage({super.key, required this.state, required this.work});
   final AppState state;
+  final WorkState work;
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +49,19 @@ class InfoPage extends StatelessWidget {
             _row('고용보험', '${(r.employment * 100).toStringAsFixed(1)}%'),
             _row('주휴수당 대상', '1주 15시간 이상'),
             _row('보험 가입 기준', '보통 월 60시간 이상'),
+          ]),
+        ),
+        const SizedBox(height: 16),
+        const Text('두 가지 사용 방식', style: TextStyle(fontWeight: FontWeight.w700, color: C.accent)),
+        const SizedBox(height: 10),
+        const Box(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('혼자 모드: 한쪽만 기록해요. 상대가 확인한 기록은 아니에요.', style: TextStyle(height: 1.5)),
+            SizedBox(height: 6),
+            Text('맞손 모드: 계약서·출퇴근 수정·명세서를 서로 확인하고 이력이 남아요.', style: TextStyle(height: 1.5)),
+            SizedBox(height: 6),
+            Text('지금은 이 폰에만 저장되고 다른 폰과는 연결되지 않아요. 시간도 폰 시계를 써요.',
+                style: TextStyle(fontSize: 12.5, color: C.muted, height: 1.5)),
           ]),
         ),
         const SizedBox(height: 16),
@@ -89,12 +105,12 @@ class InfoPage extends StatelessWidget {
             ),
             ListTile(
               leading: const Icon(Icons.delete_outline_rounded, color: C.danger),
-              title: const Text('모든 기록 삭제'),
+              title: const Text('진단 기록 모두 삭제'),
               onTap: () async {
                 final ok = await showDialog<bool>(
                   context: context,
                   builder: (c) => AlertDialog(
-                    title: const Text('모든 기록을 지울까요?'),
+                    title: const Text('진단 기록을 지울까요?'),
                     content: const Text('폰에 저장된 진단 기록이 모두 사라져요.'),
                     actions: [
                       TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('취소')),
@@ -105,10 +121,25 @@ class InfoPage extends StatelessWidget {
                 if (ok == true) state.clearAll();
               },
             ),
+            ListTile(
+              leading: const Icon(Icons.handshake_rounded, color: C.muted),
+              title: const Text('맞손 모드 예시 넣기'),
+              subtitle: const Text('사장님·직원 프로필과 지난달부터의 기록', style: TextStyle(color: C.muted, fontSize: 12)),
+              onTap: () => tryDo(context, work.addDemo, done: '예시를 넣고 사장님 프로필로 바꿨어요'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_forever_rounded, color: C.danger),
+              title: const Text('일터 기록 모두 삭제'),
+              onTap: () async {
+                final ok = await confirmDialog(context, '일터 기록을 지울까요?',
+                    '이 폰의 모든 프로필, 계약서, 출퇴근, 명세서가 사라지고 되돌릴 수 없어요.', ok: '삭제');
+                if (ok) work.clearAll();
+              },
+            ),
           ]),
         ),
         const SizedBox(height: 14),
-        const Text('PayGuard의 결과는 자동 계산에 따른 참고 정보이며 법적 효력이 없어요. 가산수당(야간·연장·휴일), 수습 감액, 포괄임금 등은 반영하지 않으니 정확한 판단은 고용노동부 상담으로 확인하세요.',
+        const Text('PayGuard의 결과는 자동 계산에 따른 참고 정보이며 법적 효력이 없어요. 휴일근로 가산, 수습 감액, 포괄임금 등은 반영하지 않으니 정확한 판단은 고용노동부 상담으로 확인하세요.',
             style: TextStyle(fontSize: 12, color: C.muted, height: 1.6)),
       ],
     );

@@ -21,6 +21,9 @@ class WorkInput {
     this.localTax,
     this.bizTax,
     this.netPay,
+    this.paidExtra,
+    this.expectedExtra,
+    this.received,
   });
 
   String? workplace; // 사업장명 (폰에만 저장, AI로 보내지 않음)
@@ -42,6 +45,9 @@ class WorkInput {
   int? localTax; // 지방소득세
   int? bizTax; // 3.3% 사업소득세(지방세 포함) 공제
   int? netPay; // 실수령액
+  int? paidExtra; // 연장·야간 가산 지급액
+  int? expectedExtra; // 출퇴근 기록으로 계산한 연장·야간 가산
+  int? received; // 실제 입금액
 
   /// 진단에 쓸 근로시간: 실제 근로시간이 없으면 주 소정근로시간 × 주 수
   double? get hours {
@@ -51,7 +57,7 @@ class WorkInput {
   }
 
   /// 공제 전 총액: 지급 총액이 없으면 기본급 + 주휴수당
-  int? get gross => paidTotal ?? (paidBase == null ? null : paidBase! + (paidHoliday ?? 0));
+  int? get gross => paidTotal ?? (paidBase == null ? null : paidBase! + (paidHoliday ?? 0) + (paidExtra ?? 0));
 
   Map<String, dynamic> toJson() => {
         'workplace': workplace,
@@ -73,6 +79,9 @@ class WorkInput {
         'localTax': localTax,
         'bizTax': bizTax,
         'netPay': netPay,
+        'paidExtra': paidExtra,
+        'expectedExtra': expectedExtra,
+        'received': received,
       };
 
   /// AI가 준 JSON이나 저장된 기록을 읽는다. 숫자가 문자열("10,320원")로 와도 처리한다.
@@ -96,6 +105,9 @@ class WorkInput {
         localTax: toInt(j['localTax']),
         bizTax: toInt(j['bizTax']),
         netPay: toInt(j['netPay']),
+        paidExtra: toInt(j['paidExtra']),
+        expectedExtra: toInt(j['expectedExtra']),
+        received: toInt(j['received']),
       );
 
   WorkInput copy() => WorkInput.fromJson(toJson());

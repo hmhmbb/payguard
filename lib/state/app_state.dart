@@ -125,6 +125,19 @@ class AppState extends ChangeNotifier {
     return r;
   }
 
+  /// 명세서 진단. 같은 명세서를 다시 진단하면 기록을 새로 쌓지 않고 바꾼다.
+  PayRecord diagnoseSlip(String slipId, WorkInput w) {
+    final id = 'slip_$slipId';
+    records.removeWhere((r) => r.id == id);
+    final r = PayRecord(id: id, createdAt: DateTime.now(), input: w.copy(), diagnosis: PayEngine.diagnose(w));
+    records.insert(0, r);
+    _sort();
+    _save();
+    notifyListeners();
+    makeComment(r);
+    return r;
+  }
+
   final Set<String> commentLoading = {};
   final Set<String> docsLoading = {};
 

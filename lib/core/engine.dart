@@ -13,6 +13,8 @@ class PayEngine {
       _minWage(w, r),
       _holiday(w, r),
       _insurance(w, r),
+      if ((w.expectedExtra ?? 0) > 0) _extra(w),
+      if (w.received != null && w.netPay != null) _received(w),
     ];
     var score = 100;
     for (final i in items) {
@@ -77,6 +79,23 @@ class PayEngine {
         lines: lines,
         missed: missed,
         law: law,
+      );
+    }
+
+    // 최저임금은 넘지만 계약한 시급보다 적게 받음
+    if (w.hourlyWage != null && paidHourly != null && paidHourly < w.hourlyWage! - 1) {
+      final promised = w.hourlyWage! * hours!;
+      final missed = (promised - w.paidBase!).round();
+      lines.add('계약 기준 금액: ${won(w.hourlyWage!)}원 × ${hoursText(hours)}시간 = ${won(promised)}원');
+      lines.add('부족액: ${won(missed)}원');
+      return CheckItem(
+        key: 'minwage',
+        title: '약속한 시급',
+        verdict: Verdict.violation,
+        headline: '계약한 시급보다 적게 받았어요',
+        lines: lines,
+        missed: missed,
+        law: '근로기준법 제43조',
       );
     }
 
@@ -175,6 +194,35 @@ class PayEngine {
     return 4;
   }
 
+  // ───────── 출퇴근 기록이 있을 때만: 연장·야간, 실제 입금액 ─────────
+  static CheckItem _extra(WorkInput w) {
+    final missed = w.expectedExtra! - (w.paidExtra ?? 0);
+    final bad = missed > 100;
+    return CheckItem(
+      key: 'extra',
+      title: '연장·야간수당',
+      verdict: bad ? Verdict.violation : Verdict.ok,
+      headline: bad ? '연장·야간 가산이 ${won(missed)}원 부족해요' : '제대로 지급됐어요',
+      lines: ['출퇴근 기록 기준: ${won(w.expectedExtra!)}원', '지급: ${won(w.paidExtra ?? 0)}원'],
+      missed: bad ? missed : 0,
+      law: '근로기준법 제56조',
+    );
+  }
+
+  static CheckItem _received(WorkInput w) {
+    final missed = w.netPay! - w.received!;
+    final bad = missed > 10;
+    return CheckItem(
+      key: 'received',
+      title: '실제 입금액',
+      verdict: bad ? Verdict.violation : Verdict.ok,
+      headline: bad ? '명세서보다 ${won(missed)}원 적게 들어왔어요' : '명세서대로 들어왔어요',
+      lines: ['명세서 실수령액: ${won(w.netPay!)}원', '실제 입금액: ${won(w.received!)}원'],
+      missed: bad ? missed : 0,
+      law: '근로기준법 제43조',
+    );
+  }
+
   // ───────── 3. 4대보험·세금 ─────────
   static CheckItem _insurance(WorkInput w, LaborRules r) {
     const law = '국민연금법·국민건강보험법·고용보험법, 소득세법';
@@ -248,7 +296,7 @@ class PayEngine {
     }
 
     if (!anyInsurance && covered) {
-      lines.add('이번 달 근로시간 ${hoursText(hours!)}시간 → 월 60시간 이상이면 보통 가입 대상');
+      lines.add('이번 달 근로시간 ${hoursText(hours)}시간 → 월 60시간 이상이면 보통 가입 대상');
       return CheckItem(
         key: 'insurance',
         title: '4대보험·세금',
