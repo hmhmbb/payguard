@@ -1,63 +1,71 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'state/app_state.dart';
-import 'ui/help_page.dart';
-import 'ui/home_page.dart';
-import 'ui/info_page.dart';
-import 'ui/theme.dart';
-import 'ui/work/jobs_page.dart';
-import 'ui/work/start_page.dart';
-import 'work/cloud_store.dart';
-import 'work/work_models.dart';
-import 'work/work_state.dart';
-import 'work/work_store.dart';
+import 'package:payguard/config/firebase_config.dart';
+import 'package:payguard/models/work_models.dart';
+import 'package:payguard/repositories/cloud_work_repository.dart';
+import 'package:payguard/repositories/work_repository.dart';
+import 'package:payguard/screens/help_page.dart';
+import 'package:payguard/screens/home_page.dart';
+import 'package:payguard/screens/info_page.dart';
+import 'package:payguard/screens/work/jobs_page.dart';
+import 'package:payguard/screens/work/start_page.dart';
+import 'package:payguard/viewmodels/diagnosis_view_model.dart';
+import 'package:payguard/viewmodels/work_view_model.dart';
+import 'package:payguard/widgets/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
-  runApp(PayGuardApp(state: AppState(prefs), work: WorkState(await _openStore(prefs))));
+  final repository = await openWorkRepository(prefs);
+
+  // ViewModel 두 개를 앱 맨 위에서 제공한다. 아래 모든 화면이 context.watch / context.read로 같은 객체를 쓴다.
+  runApp(MultiProvider(
+    providers: [
+      ChangeNotifierProvider(create: (_) => WorkViewModel(repository)),
+      ChangeNotifierProvider(create: (_) => DiagnosisViewModel(prefs)),
+    ],
+    child: const PayGuardApp(),
+  ));
 }
 
-/// Firebase 설정이 있으면 서버(Firestore)에, 없거나 연결에 실패하면 이 폰에만 저장한다
-Future<WorkStore> _openStore(SharedPreferences prefs) async {
-  if (CloudConfig.enabled) {
+/// Firebase 설정이 있으면 Firebase에, 없거나 연결에 실패하면 이 폰에만 저장한다
+Future<WorkRepository> openWorkRepository(SharedPreferences prefs) async {
+  if (useFirebase) {
     try {
-      return await CloudWorkStore.open().timeout(const Duration(seconds: 15));
+      return await CloudWorkRepository.open()
+          .timeout(const Duration(seconds: 15));
     } catch (e) {
       debugPrint('Firebase 연결 실패, 이 폰에만 저장합니다: $e');
     }
   }
-  return LocalWorkStore(prefs);
+  return LocalWorkRepository(prefs);
 }
 
 class PayGuardApp extends StatelessWidget {
-  const PayGuardApp({super.key, required this.state, required this.work});
-  final AppState state;
-  final WorkState work;
+  const PayGuardApp({super.key});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-        title: 'PayGuard',
-        debugShowCheckedModeBanner: false,
-        theme: buildTheme(),
-        locale: const Locale('ko'),
-        supportedLocales: const [Locale('ko')],
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        home: ListenableBuilder(
-          listenable: work,
-          builder: (context, _) => work.me == null
-              ? StartPage(work: work)
-              : Shell(key: ValueKey(work.me!.id), state: state, work: work),
-        ),
-      );
+  Widget build(BuildContext context) {
+    final me = context.watch<WorkViewModel>().me;
+    return MaterialApp(
+      title: 'PayGuard',
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(),
+      locale: const Locale('ko'),
+      supportedLocales: const [Locale('ko')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      // 프로필이 없으면 시작 화면, 있으면 하단 탭. 프로필이 바뀌면 key가 달라져 탭 화면을 새로 만든다.
+      home: me == null ? const StartPage() : Shell(key: ValueKey(me.id)),
+    );
+  }
 }
 
+/// 하단 탭 화면
 class Shell extends StatefulWidget {
-  const Shell({super.key, required this.state, required this.work});
-  final AppState state;
-  final WorkState work;
+  const Shell({super.key});
 
   @override
   State<Shell> createState() => _ShellState();
@@ -68,13 +76,13 @@ class _ShellState extends State<Shell> {
 
   @override
   Widget build(BuildContext context) {
-    final owner = widget.work.me!.role == Role.owner;
+    final owner = context.watch<WorkViewModel>().me!.role == Role.owner;
     // 사진 진단은 직원에게만 보인다
     final pages = <Widget>[
-      JobsPage(work: widget.work, app: widget.state),
-      if (!owner) HomePage(state: widget.state),
+      const JobsPage(),
+      if (!owner) const HomePage(),
       const HelpPage(),
-      InfoPage(state: widget.state, work: widget.work),
+      const InfoPage(),
     ];
     return Scaffold(
       body: SafeArea(child: IndexedStack(index: tab, children: pages)),
@@ -83,10 +91,15 @@ class _ShellState extends State<Shell> {
         onDestinationSelected: (i) => setState(() => tab = i),
         destinations: [
           NavigationDestination(
-              icon: Icon(owner ? Icons.storefront_rounded : Icons.work_rounded), label: owner ? '매장' : '일터'),
-          if (!owner) const NavigationDestination(icon: Icon(Icons.photo_camera_rounded), label: '사진 진단'),
-          const NavigationDestination(icon: Icon(Icons.support_agent_rounded), label: '도움받기'),
-          const NavigationDestination(icon: Icon(Icons.menu_book_rounded), label: '기준·정보'),
+              icon: Icon(owner ? Icons.storefront_rounded : Icons.work_rounded),
+              label: owner ? '매장' : '일터'),
+          if (!owner)
+            const NavigationDestination(
+                icon: Icon(Icons.photo_camera_rounded), label: '사진 진단'),
+          const NavigationDestination(
+              icon: Icon(Icons.support_agent_rounded), label: '도움받기'),
+          const NavigationDestination(
+              icon: Icon(Icons.menu_book_rounded), label: '기준·정보'),
         ],
       ),
     );
