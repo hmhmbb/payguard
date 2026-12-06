@@ -1,14 +1,22 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:payguard/core/engine.dart';
-import 'package:payguard/core/local_parser.dart';
-import 'package:payguard/core/models.dart';
-import 'package:payguard/core/privacy.dart';
+import 'package:payguard/logic/pay_engine.dart';
+import 'package:payguard/logic/local_parser.dart';
+import 'package:payguard/models/pay_models.dart';
+import 'package:payguard/logic/privacy.dart';
 
 void main() {
   test('샘플 명세서: 최저임금 미달 + 주휴수당 미지급 + 3.3% 처리', () {
     final w = WorkInput(
-      year: 2026, month: 10, hourlyWage: 10320, weeklyHours: 25, weeklyDays: 5,
-      monthlyHours: 110, paidBase: 1100000, paidTotal: 1100000, bizTax: 36300, netPay: 1063700,
+      year: 2026,
+      month: 10,
+      hourlyWage: 10320,
+      weeklyHours: 25,
+      weeklyDays: 5,
+      monthlyHours: 110,
+      paidBase: 1100000,
+      paidTotal: 1100000,
+      bizTax: 36300,
+      netPay: 1063700,
     );
     final d = PayEngine.diagnose(w);
     expect(d.items[0].verdict, Verdict.violation);
@@ -21,16 +29,30 @@ void main() {
   });
 
   test('주 15시간 미만은 주휴수당 대상 아님', () {
-    final d = PayEngine.diagnose(WorkInput(year: 2026, hourlyWage: 10320, weeklyHours: 12, monthlyHours: 48, paidBase: 495360));
+    final d = PayEngine.diagnose(WorkInput(
+        year: 2026,
+        hourlyWage: 10320,
+        weeklyHours: 12,
+        monthlyHours: 48,
+        paidBase: 495360));
     expect(d.items[1].verdict, Verdict.ok);
     expect(d.totalMissed, 0);
   });
 
   test('정상 지급 + 4대보험 정상 공제는 안전', () {
     final d = PayEngine.diagnose(WorkInput(
-      year: 2026, hourlyWage: 10320, weeklyHours: 20, monthlyHours: 84, holidayWeeks: 4,
-      paidBase: 866880, paidHoliday: 165120, paidTotal: 1032000,
-      pension: 49020, health: 37100, ltc: 4870, employment: 9280,
+      year: 2026,
+      hourlyWage: 10320,
+      weeklyHours: 20,
+      monthlyHours: 84,
+      holidayWeeks: 4,
+      paidBase: 866880,
+      paidHoliday: 165120,
+      paidTotal: 1032000,
+      pension: 49020,
+      health: 37100,
+      ltc: 4870,
+      employment: 9280,
     ));
     expect(d.safe, isTrue);
     expect(d.score, 100);
@@ -38,15 +60,23 @@ void main() {
 
   test('고용보험 과다 공제 탐지', () {
     final d = PayEngine.diagnose(WorkInput(
-      year: 2026, hourlyWage: 10320, weeklyHours: 20, monthlyHours: 84, holidayWeeks: 4,
-      paidBase: 866880, paidHoliday: 165120, paidTotal: 1032000, employment: 20000,
+      year: 2026,
+      hourlyWage: 10320,
+      weeklyHours: 20,
+      monthlyHours: 84,
+      holidayWeeks: 4,
+      paidBase: 866880,
+      paidHoliday: 165120,
+      paidTotal: 1032000,
+      employment: 20000,
     ));
     expect(d.items[2].verdict, Verdict.violation);
     expect(d.items[2].missed, 20000 - 9288);
   });
 
   test('개인정보 마스킹', () {
-    final r = Privacy.mask('성명: 박알바 (서명) 연락처: 010-1234-5678\n대표자: 김사장 (인)\n입금계좌: 국민 123456-01-234567\n임금을 지급한다');
+    final r = Privacy.mask(
+        '성명: 박알바 (서명) 연락처: 010-1234-5678\n대표자: 김사장 (인)\n입금계좌: 국민 123456-01-234567\n임금을 지급한다');
     expect(r.masked.contains('박알바'), isFalse);
     expect(r.masked.contains('김사장'), isFalse);
     expect(r.masked.contains('010-1234-5678'), isFalse);
@@ -55,8 +85,14 @@ void main() {
   });
 
   test('마스킹: 구분자 없는 번호와 콜론 없는 이름', () {
-    final r = Privacy.mask('근로자 홍길동\n연락처 01012345678\n주민번호 9001011234567\n계좌 110123456789');
-    for (final leaked in ['홍길동', '01012345678', '9001011234567', '110123456789']) {
+    final r = Privacy.mask(
+        '근로자 홍길동\n연락처 01012345678\n주민번호 9001011234567\n계좌 110123456789');
+    for (final leaked in [
+      '홍길동',
+      '01012345678',
+      '9001011234567',
+      '110123456789'
+    ]) {
       expect(r.masked.contains(leaked), isFalse, reason: leaked);
     }
   });
@@ -74,12 +110,22 @@ void main() {
         '2. 근무장소  행복마트24 역삼점\n주 소정근로시간: 25시간\n시급: 10,320원\n'
         '(사업주) 사업체명: 행복마트24 역삼점  전화: 02-555-0123\n주소: 서울특별시 강남구 테헤란로 000\n'
         '대표자: 김사장 (인)\n(근로자) 성명: 박알바 (서명)  연락처: 010-1234-5678';
-    const payslip = '2026년 10월 급여명세서\n성명  박알바  지급일  2026.11.10\n사업장  행복마트24 역\n삼점\n'
+    const payslip =
+        '2026년 10월 급여명세서\n성명  박알바  지급일  2026.11.10\n사업장  행복마트24 역\n삼점\n'
         '총 근로시간  110시간\n기본급  110시간 × 10,000원  1,100,000\n입금계좌: 국민 123456-01-234567';
     final r = Privacy.maskDocuments(contract, payslip);
     final sent = '${r.contract}\n${r.payslip}';
     expect(r.workplace, '행복마트24 역삼점');
-    for (final leaked in ['행복마트', '역삼점', '박알바', '김사장', '테헤란로', '02-555-0123', '010-1234-5678', '123456-01-234567']) {
+    for (final leaked in [
+      '행복마트',
+      '역삼점',
+      '박알바',
+      '김사장',
+      '테헤란로',
+      '02-555-0123',
+      '010-1234-5678',
+      '123456-01-234567'
+    ]) {
       expect(sent.contains(leaked), isFalse, reason: leaked);
     }
     final w = LocalParser.parse(r.contract, r.payslip);

@@ -1,17 +1,19 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:payguard/core/engine.dart';
-import 'package:payguard/core/models.dart';
-import 'package:payguard/work/payroll.dart';
-import 'package:payguard/work/work_models.dart';
-import 'package:payguard/work/work_state.dart';
-import 'package:payguard/work/work_store.dart';
+import 'package:payguard/logic/pay_engine.dart';
+import 'package:payguard/models/pay_models.dart';
+import 'package:payguard/logic/payroll.dart';
+import 'package:payguard/models/work_models.dart';
+import 'package:payguard/viewmodels/work_view_model.dart';
+import 'package:payguard/repositories/work_repository.dart';
 
-class MemoryStore implements WorkStore {
+class MemoryStore extends WorkRepository {
   String? raw;
   @override
-  WorkData load() => raw == null ? WorkData() : WorkData.fromJson(jsonDecode(raw!) as Map<String, dynamic>);
+  WorkData load() => raw == null
+      ? WorkData()
+      : WorkData.fromJson(jsonDecode(raw!) as Map<String, dynamic>);
   @override
   Future<void> save(WorkData data) async => raw = jsonEncode(data.toJson());
 }
@@ -19,19 +21,34 @@ class MemoryStore implements WorkStore {
 void main() {
   late DateTime now;
   late MemoryStore store;
-  late WorkState w;
+  late WorkViewModel w;
 
   setUp(() {
     now = DateTime(2026, 10, 1, 9);
     store = MemoryStore();
-    w = WorkState(store, now: () => now);
+    w = WorkViewModel(store, now: () => now);
   });
 
-  void contract(Job j, {int wage = 10320, bool five = false, DateTime? start, int startMin = 1020, int endMin = 1350, int brk = 30}) =>
+  void contract(Job j,
+          {int wage = 10320,
+          bool five = false,
+          DateTime? start,
+          int startMin = 1020,
+          int endMin = 1350,
+          int brk = 30}) =>
       w.addContract(j,
-          startDate: start ?? DateTime(2026, 9, 1), hourlyWage: wage, days: [1, 2, 3, 4, 5], startMin: startMin,
-          endMin: endMin, breakMin: brk, weeklyOff: 7, payDay: 10, place: '', duties: '',
-          insurance: Insurance.four, fiveOrMore: five);
+          startDate: start ?? DateTime(2026, 9, 1),
+          hourlyWage: wage,
+          days: [1, 2, 3, 4, 5],
+          startMin: startMin,
+          endMin: endMin,
+          breakMin: brk,
+          weeklyOff: 7,
+          payDay: 10,
+          place: '',
+          duties: '',
+          insurance: Insurance.four,
+          fiveOrMore: five);
 
   (Profile, Profile, Job) linked() {
     final owner = w.addProfile('사장', Role.owner);
@@ -41,12 +58,19 @@ void main() {
     return (owner, worker, j);
   }
 
-  Matcher fails(String part) => throwsA(isA<WorkError>().having((e) => e.message, 'message', contains(part)));
+  Matcher fails(String part) => throwsA(
+      isA<WorkError>().having((e) => e.message, 'message', contains(part)));
 
   void work(Job j, int month, int day, [int from = 17, int hours = 5]) {
     final s = DateTime(2026, month, day, from);
-    j.shifts.add(Shift(id: '$month-$day', start: s, end: s.add(Duration(minutes: hours * 60 + 30)), breakMin: 30,
-        by: Role.worker, workerOk: true, ownerOk: true));
+    j.shifts.add(Shift(
+        id: '$month-$day',
+        start: s,
+        end: s.add(Duration(minutes: hours * 60 + 30)),
+        breakMin: 30,
+        by: Role.worker,
+        workerOk: true,
+        ownerOk: true));
   }
 
   test('혼자 모드: 직원 혼자 계약·출퇴근·받은 급여까지', () {
@@ -62,10 +86,12 @@ void main() {
     final c = w.calc(j, 2026, 10);
     expect(c.minutes, 300);
     expect(c.base, 51600); // 최저임금으로 계산
-    w.editShift(j, j.shifts.single, end: DateTime(2026, 10, 1, 22), reason: '잘못 누름');
+    w.editShift(j, j.shifts.single,
+        end: DateTime(2026, 10, 1, 22), reason: '잘못 누름');
     expect(j.shifts.single.netMin, 270);
     expect(j.shifts.single.log.length, 3);
-    final s = w.addSlip(j, 2026, 10, base: 40000, holiday: 0, extra: 0, deductions: {}, received: 40000);
+    final s = w.addSlip(j, 2026, 10,
+        base: 40000, holiday: 0, extra: 0, deductions: {}, received: 40000);
     expect(w.slip(j, 2026, 10), s);
   });
 
@@ -113,9 +139,13 @@ void main() {
     expect(s.log.last.text, '승인');
 
     w.switchTo(worker);
-    w.addShift(j, DateTime(2026, 10, 2, 17), DateTime(2026, 10, 2, 22), 0, '깜빡');
+    w.addShift(
+        j, DateTime(2026, 10, 2, 17), DateTime(2026, 10, 2, 22), 0, '깜빡');
     expect(w.calc(j, 2026, 10).minutes, 360); // 승인 전에는 빠진다
-    expect(() => w.addShift(j, DateTime(2026, 10, 2, 18), DateTime(2026, 10, 2, 19), 0, '중복'), fails('겹쳐'));
+    expect(
+        () => w.addShift(
+            j, DateTime(2026, 10, 2, 18), DateTime(2026, 10, 2, 19), 0, '중복'),
+        fails('겹쳐'));
     w.switchTo(owner);
     w.answerShift(j, j.shifts.last, false);
     expect(j.shifts.last.status, ShiftStatus.voided);
@@ -146,7 +176,8 @@ void main() {
     now = DateTime(2026, 10, 2, 10);
     expect(() => w.clockOut(j, breakMin: 0), fails('16시간'));
     expect(w.todos.any((t) => t.text.contains('퇴근 기록')), isTrue);
-    w.editShift(j, j.shifts.single, end: DateTime(2026, 10, 1, 22, 30), breakMin: 30, reason: '깜빡');
+    w.editShift(j, j.shifts.single,
+        end: DateTime(2026, 10, 1, 22, 30), breakMin: 30, reason: '깜빡');
     expect(j.openShift, isNull);
   });
 
@@ -158,7 +189,8 @@ void main() {
       work(j, 10, d);
     }
     now = DateTime(2026, 11, 1);
-    w.addDayOff(j, DateTime(2026, 10, 16), '매장 휴무'); // 12~18일 주는 개근 인정, 19~25일 주는 금요일 결근
+    w.addDayOff(j, DateTime(2026, 10, 16),
+        '매장 휴무'); // 12~18일 주는 개근 인정, 19~25일 주는 금요일 결근
     final c = w.calc(j, 2026, 10);
     expect(c.minutes, 13 * 300);
     expect(c.base, 13 * 51600);
@@ -192,7 +224,10 @@ void main() {
     expect(c.overtimePay, 10320);
     expect(c.nightMin, 150);
     expect(c.nightPay, 12900);
-    expect(Payroll.nightMinutes(DateTime(2026, 10, 5, 4), DateTime(2026, 10, 5, 7)), 120);
+    expect(
+        Payroll.nightMinutes(
+            DateTime(2026, 10, 5, 4), DateTime(2026, 10, 5, 7)),
+        120);
   });
 
   test('명세서: 확인·이의·답변과 실제 입금액 진단', () {
@@ -211,7 +246,10 @@ void main() {
     w.confirmShifts(j, w.unconfirmed(j, 2026, 10));
     expect(w.slipBlocker(j, 2026, 10), isNull);
     final c = w.calc(j, 2026, 10);
-    final s = w.addSlip(j, 2026, 10, base: c.base, holiday: c.holiday, extra: 0,
+    final s = w.addSlip(j, 2026, 10,
+        base: c.base,
+        holiday: c.holiday,
+        extra: 0,
         deductions: Payroll.deductions(c.gross, Insurance.four, 2026));
     expect(s.gross, 6 * 51600);
     expect(() => w.answerSlip(j, s, accept: true), fails('직원만'));
@@ -244,14 +282,15 @@ void main() {
   test('저장 후 다시 열어도 같다', () {
     w.addDemo();
     final before = store.raw;
-    final again = WorkState(store, now: () => now);
+    final again = WorkViewModel(store, now: () => now);
     expect(jsonEncode(again.data.toJson()), before);
     expect(again.jobs.single.linked, isTrue);
     expect(() => again.addDemo(), fails('이미'));
   });
 
   test('진단: 최저임금은 넘지만 계약 시급보다 적게 받은 경우', () {
-    final d = PayEngine.diagnose(WorkInput(year: 2026, hourlyWage: 12000, monthlyHours: 100, paidBase: 1032000));
+    final d = PayEngine.diagnose(WorkInput(
+        year: 2026, hourlyWage: 12000, monthlyHours: 100, paidBase: 1032000));
     expect(d.items[0].verdict, Verdict.violation);
     expect(d.items[0].missed, 168000);
   });
@@ -264,7 +303,8 @@ void main() {
     w.clockIn(j);
     final shift = j.shifts.single;
     // 서버에서 받은 것처럼 JSON을 거쳐 새 객체를 만들고, 상대가 확인한 것으로 바꾼다
-    final remote = Job.fromJson(jsonDecode(jsonEncode(j.toJson())) as Map<String, dynamic>);
+    final remote = Job.fromJson(
+        jsonDecode(jsonEncode(j.toJson())) as Map<String, dynamic>);
     remote.shifts.single.ownerOk = true;
     remote.shopName = '가게 (이름 바꿈)';
     j.mergeFrom(remote);
