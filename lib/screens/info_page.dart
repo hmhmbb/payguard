@@ -67,10 +67,10 @@ class InfoPage extends StatelessWidget {
         Box(
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('혼자 모드: 한쪽만 기록해요. 상대가 확인한 기록은 아니에요.',
+            const Text('개인 모드: 한쪽만 기록해요. 상대가 확인한 기록은 아니에요.',
                 style: TextStyle(height: 1.5)),
             const SizedBox(height: 6),
-            const Text('맞손 모드: 계약서·출퇴근 수정·명세서를 서로 확인하고 이력이 남아요.',
+            const Text('그룹 모드: 계약서·출퇴근 수정·명세서를 서로 확인하고 이력이 남아요.',
                 style: TextStyle(height: 1.5)),
             const SizedBox(height: 6),
             Text(
@@ -157,7 +157,7 @@ class InfoPage extends StatelessWidget {
             ),
             ListTile(
               leading: const Icon(Icons.handshake_rounded, color: C.muted),
-              title: const Text('맞손 모드 예시 넣기'),
+              title: const Text('그룹 모드 예시 넣기'),
               subtitle: const Text('사장님·직원 프로필과 지난달부터의 기록',
                   style: TextStyle(color: C.muted, fontSize: 12)),
               onTap: () => tryDo(context, work.addDemo,

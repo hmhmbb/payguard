@@ -118,14 +118,14 @@ class JobsPage extends StatelessWidget {
               final code = await askText(context, '초대 코드 입력', '6자리 코드');
               if (code == null || !context.mounted) return;
               await tryDoAsync(context, () => work.joinCode(code),
-                  done: '연결됐어요. 이제 맞손 모드예요');
+                  done: '연결됐어요. 이제 그룹 모드예요');
             },
           ),
         ]);
   }
 }
 
-/// 일터(직원) 추가: 혼자 모드와 맞손 모드 중 고른다
+/// 일터(직원) 추가: 개인 모드와 그룹 모드 중 고른다
 class AddJobPage extends StatefulWidget {
   const AddJobPage({super.key});
 
@@ -170,10 +170,10 @@ class _AddJobPageState extends State<AddJobPage> {
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
           children: [
             const SectionTitle('어떻게 쓸까요?'),
-            _mode(false, Icons.person_rounded, '혼자 모드',
+            _mode(false, Icons.person_rounded, '개인 모드',
                 '나만 기록해요. $other은 앱을 쓰지 않아도 되고, 나중에 연결할 수 있어요.'),
             const SizedBox(height: 10),
-            _mode(true, Icons.handshake_rounded, '맞손 모드',
+            _mode(true, Icons.groups_rounded, '그룹 모드',
                 '초대 코드로 연결해 계약서, 출퇴근, 명세서를 서로 확인해요.'),
             const SectionTitle('기본 정보'),
             TextField(

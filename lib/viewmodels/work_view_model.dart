@@ -139,7 +139,7 @@ class WorkViewModel extends ChangeNotifier {
     }
   }
 
-  /// 혼자 모드 일터에 상대를 초대한다
+  /// 개인 모드 일터에 상대를 초대한다
   void invite(Job j) {
     role(j);
     if (j.linked) throw WorkError('이미 연결된 일터예요');
@@ -286,7 +286,7 @@ class WorkViewModel extends ChangeNotifier {
   // ───────── 출퇴근 ─────────
   static const maxOpenHours = 16;
 
-  /// 출퇴근 버튼을 누를 수 있는 사람: 직원, 또는 혼자 모드의 사장님(대신 기록)
+  /// 출퇴근 버튼을 누를 수 있는 사람: 직원, 또는 개인 모드의 사장님(대신 기록)
   bool canClock(Job j) => role(j) == Role.worker || !j.linked;
 
   void clockIn(Job j) {
@@ -353,7 +353,7 @@ class WorkViewModel extends ChangeNotifier {
     if (s.trim().isEmpty) throw WorkError('사유를 적어 주세요');
   }
 
-  /// 빠뜨린 근무를 나중에 추가. 맞손 모드면 상대가 승인해야 급여에 들어간다.
+  /// 빠뜨린 근무를 나중에 추가. 그룹 모드면 상대가 승인해야 급여에 들어간다.
   void addShift(Job j, DateTime a, DateTime b, int breakMin, String reason) {
     final r = role(j);
     _needReason(reason);
@@ -392,7 +392,7 @@ class WorkViewModel extends ChangeNotifier {
     _commit();
   }
 
-  /// 시간 수정 또는 취소. 맞손 모드는 상대가 승인해야 바뀌고, 혼자 모드는 바로 바뀌되 이력이 남는다.
+  /// 시간 수정 또는 취소. 그룹 모드는 상대가 승인해야 바뀌고, 개인 모드는 바로 바뀌되 이력이 남는다.
   void editShift(Job j, Shift s,
       {DateTime? start,
       DateTime? end,

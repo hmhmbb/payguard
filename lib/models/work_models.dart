@@ -430,7 +430,7 @@ class Payslip {
 }
 
 /// 일터(사장님 한 명 - 직원 한 명의 근로관계).
-/// 한쪽만 있으면 혼자 모드, 둘 다 연결되면 맞손 모드.
+/// 한쪽만 있으면 개인 모드, 둘 다 연결되면 그룹 모드.
 class Job {
   Job({
     required this.id,
@@ -491,7 +491,7 @@ class Job {
 
   bool get linked => ownerId != null && workerId != null;
   String get modeLabel =>
-      linked ? '맞손 모드' : (inviteCode != null ? '초대 대기' : '혼자 모드');
+      linked ? '그룹 모드' : (inviteCode != null ? '초대 대기' : '개인 모드');
   Role? roleOf(String id) =>
       ownerId == id ? Role.owner : (workerId == id ? Role.worker : null);
 

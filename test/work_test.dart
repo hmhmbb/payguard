@@ -73,10 +73,10 @@ void main() {
         ownerOk: true));
   }
 
-  test('혼자 모드: 직원 혼자 계약·출퇴근·받은 급여까지', () {
+  test('개인 모드: 직원 혼자 계약·출퇴근·받은 급여까지', () {
     w.addProfile('직원', Role.worker);
     final j = w.addJob(shopName: '가게', otherName: '', together: false);
-    expect(j.modeLabel, '혼자 모드');
+    expect(j.modeLabel, '개인 모드');
     contract(j, wage: 9000); // 최저임금 미만도 사실대로 적을 수 있다
     now = DateTime(2026, 10, 1, 17);
     w.clockIn(j);
@@ -95,7 +95,7 @@ void main() {
     expect(w.slip(j, 2026, 10), s);
   });
 
-  test('혼자 모드: 사장님 혼자 쓰고 나중에 직원과 연결', () {
+  test('개인 모드: 사장님 혼자 쓰고 나중에 직원과 연결', () {
     w.addProfile('사장', Role.owner);
     final j = w.addJob(shopName: '가게', otherName: '', together: false);
     expect(() => contract(j, wage: 9000), fails('최저임금'));
@@ -109,7 +109,7 @@ void main() {
     expect(() => w.join(code), fails('직원용'));
     w.addProfile('직원', Role.worker);
     w.join(code);
-    expect(j.modeLabel, '맞손 모드');
+    expect(j.modeLabel, '그룹 모드');
     expect(() => w.join(code), fails('찾지 못'));
     expect(j.confirmed(j.current!), isFalse); // 직원이 동의해야 확정
     w.answerContract(j, j.current!, accept: true);
@@ -117,7 +117,7 @@ void main() {
     expect(() => w.deleteJob(j), fails('지울 수 없'));
   });
 
-  test('맞손 모드: 수정은 상대가 승인해야 바뀌고 이력이 남는다', () {
+  test('그룹 모드: 수정은 상대가 승인해야 바뀌고 이력이 남는다', () {
     final (owner, worker, j) = linked();
     w.switchTo(owner);
     contract(j);
