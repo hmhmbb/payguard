@@ -46,3 +46,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Firebase 설정 (실행할 때 --dart-define-from-file로 넘김)
+firebase.local.json
+android/app/google-services.json

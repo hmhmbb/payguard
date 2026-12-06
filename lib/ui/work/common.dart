@@ -18,6 +18,18 @@ bool tryDo(BuildContext context, void Function() f, {String? done}) {
   }
 }
 
+/// tryDo의 비동기 버전 (서버를 기다리는 작업)
+Future<bool> tryDoAsync(BuildContext context, Future<void> Function() f, {String? done}) async {
+  try {
+    await f();
+    if (done != null && context.mounted) snack(context, done);
+    return true;
+  } on WorkError catch (e) {
+    if (context.mounted) snack(context, e.message);
+    return false;
+  }
+}
+
 Future<bool> confirmDialog(BuildContext context, String title, String body, {String ok = '확인'}) async =>
     await showDialog<bool>(
       context: context,

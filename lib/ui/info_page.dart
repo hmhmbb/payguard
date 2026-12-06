@@ -54,14 +54,17 @@ class InfoPage extends StatelessWidget {
         const SizedBox(height: 16),
         const Text('두 가지 사용 방식', style: TextStyle(fontWeight: FontWeight.w700, color: C.accent)),
         const SizedBox(height: 10),
-        const Box(
+        Box(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('혼자 모드: 한쪽만 기록해요. 상대가 확인한 기록은 아니에요.', style: TextStyle(height: 1.5)),
-            SizedBox(height: 6),
-            Text('맞손 모드: 계약서·출퇴근 수정·명세서를 서로 확인하고 이력이 남아요.', style: TextStyle(height: 1.5)),
-            SizedBox(height: 6),
-            Text('지금은 이 폰에만 저장되고 다른 폰과는 연결되지 않아요. 시간도 폰 시계를 써요.',
-                style: TextStyle(fontSize: 12.5, color: C.muted, height: 1.5)),
+            const Text('혼자 모드: 한쪽만 기록해요. 상대가 확인한 기록은 아니에요.', style: TextStyle(height: 1.5)),
+            const SizedBox(height: 6),
+            const Text('맞손 모드: 계약서·출퇴근 수정·명세서를 서로 확인하고 이력이 남아요.', style: TextStyle(height: 1.5)),
+            const SizedBox(height: 6),
+            Text(
+                work.shared
+                    ? '지금은 Firebase로 연결돼 있어요. 초대 코드로 상대 폰과 같은 일터를 봐요. 시간은 폰 시계를 써요.'
+                    : '지금은 이 폰에만 저장되고 다른 폰과는 연결되지 않아요. 시간도 폰 시계를 써요.',
+                style: const TextStyle(fontSize: 12.5, color: C.muted, height: 1.5)),
           ]),
         ),
         const SizedBox(height: 16),
@@ -125,7 +128,7 @@ class InfoPage extends StatelessWidget {
               leading: const Icon(Icons.handshake_rounded, color: C.muted),
               title: const Text('맞손 모드 예시 넣기'),
               subtitle: const Text('사장님·직원 프로필과 지난달부터의 기록', style: TextStyle(color: C.muted, fontSize: 12)),
-              onTap: () => tryDo(context, work.addDemo, done: '예시를 넣고 사장님 프로필로 바꿨어요'),
+              onTap: () => tryDo(context, work.addDemo, done: work.shared ? '예시 일터를 넣었어요' : '예시를 넣고 사장님 프로필로 바꿨어요'),
             ),
             ListTile(
               leading: const Icon(Icons.delete_forever_rounded, color: C.danger),
@@ -133,7 +136,7 @@ class InfoPage extends StatelessWidget {
               onTap: () async {
                 final ok = await confirmDialog(context, '일터 기록을 지울까요?',
                     '이 폰의 모든 프로필, 계약서, 출퇴근, 명세서가 사라지고 되돌릴 수 없어요.', ok: '삭제');
-                if (ok) work.clearAll();
+                if (ok && context.mounted) tryDo(context, work.clearAll);
               },
             ),
           ]),

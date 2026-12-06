@@ -29,6 +29,30 @@ class Todo {
 class WorkState extends ChangeNotifier {
   WorkState(this._store, {DateTime Function()? now}) : _now = now ?? DateTime.now {
     data = _store.load();
+    final s = _store;
+    if (s is SharedWorkStore) s.listen(_onRemote);
+  }
+
+  /// 다른 폰과 함께 쓰는지 (Firebase)
+  bool get shared => _store is SharedWorkStore;
+
+  /// 다른 폰에서 바뀐 일터를 반영한다. 화면이 잡고 있는 Job·Shift 객체는 그대로 두고 값만 바꾼다.
+  void _onRemote(List<Job> remote) {
+    final old = {for (final j in data.jobs) j.id: j};
+    final next = <Job>[];
+    for (final r in remote) {
+      final keep = old[r.id];
+      if (keep == null) {
+        next.add(r);
+      } else {
+        keep.mergeFrom(r);
+        next.add(keep);
+      }
+    }
+    data.jobs
+      ..clear()
+      ..addAll(next);
+    notifyListeners();
   }
 
   final WorkStore _store;
@@ -63,7 +87,9 @@ class WorkState extends ChangeNotifier {
   Profile addProfile(String name, Role role) {
     final n = name.trim();
     if (n.isEmpty) throw WorkError('이름을 입력해 주세요');
-    final p = Profile(id: _id(), name: n, role: role);
+    final s = _store;
+    final p = Profile(id: s is SharedWorkStore ? s.accountId : _id(), name: n, role: role);
+    if (s is SharedWorkStore) data.profiles.clear(); // 계정 하나에 프로필 하나
     data.profiles.add(p);
     data.currentId = p.id;
     _commit();
@@ -76,6 +102,7 @@ class WorkState extends ChangeNotifier {
   }
 
   void clearAll() {
+    if (shared) throw WorkError('다른 폰과 함께 쓰는 기록은 한꺼번에 지울 수 없어요. 혼자 쓰는 일터만 하나씩 지워 주세요');
     data = WorkData();
     _commit();
   }
@@ -120,6 +147,20 @@ class WorkState extends ChangeNotifier {
     role(j);
     j.inviteCode = null;
     _commit();
+  }
+
+  /// 초대 코드 입력. Firebase로 연결돼 있으면 서버에서 상대의 일터를 찾는다.
+  Future<void> joinCode(String code) async {
+    final s = _store;
+    if (s is! SharedWorkStore) {
+      join(code);
+      return;
+    }
+    final p = me ?? (throw WorkError('프로필을 먼저 만들어 주세요'));
+    final c = code.trim().toUpperCase();
+    if (c.isEmpty) throw WorkError('초대 코드를 입력해 주세요');
+    if (jobs.any((j) => j.inviteCode == c)) throw WorkError('내가 만든 초대 코드예요');
+    await s.join(c, p);
   }
 
   Job join(String code) {
@@ -551,13 +592,18 @@ class WorkState extends ChangeNotifier {
 
   // ───────── 시연용 ─────────
   static const _demoOwner = '김사장 (예시)';
+  static const _demoShop = '행복마트24 (예시)';
 
   /// 사장님·직원 프로필과 지난달~어제까지의 기록을 넣는다
   void addDemo() {
-    if (data.profiles.any((p) => p.name == _demoOwner)) throw WorkError('예시가 이미 있어요');
-    final owner = Profile(id: _id(), name: _demoOwner, role: Role.owner);
-    final worker = Profile(id: _id(), name: '박알바 (예시)', role: Role.worker);
-    data.profiles.addAll([owner, worker]);
+    // Firebase 모드: 내 계정이 내 역할을 맡고, 상대만 예시 인물로 둔다
+    final mine = shared ? (me ?? (throw WorkError('프로필을 먼저 만들어 주세요'))) : null;
+    if (data.profiles.any((p) => p.name == _demoOwner) || data.jobs.any((j) => j.shopName == _demoShop)) {
+      throw WorkError('예시가 이미 있어요');
+    }
+    final owner = mine?.role == Role.owner ? mine! : Profile(id: _id(), name: _demoOwner, role: Role.owner);
+    final worker = mine?.role == Role.worker ? mine! : Profile(id: _id(), name: '박알바 (예시)', role: Role.worker);
+    if (!shared) data.profiles.addAll([owner, worker]);
     final t = now;
     final today = DateTime(t.year, t.month, t.day);
     final thisMonth = DateTime(t.year, t.month);
@@ -565,7 +611,7 @@ class WorkState extends ChangeNotifier {
     final begin = DateTime(prev.year, prev.month, prev.day - (prev.weekday - 1));
     final j = Job(
       id: _id(),
-      shopName: '행복마트24 (예시)',
+      shopName: _demoShop,
       ownerName: owner.name,
       workerName: worker.name,
       ownerId: owner.id,
@@ -606,7 +652,7 @@ class WorkState extends ChangeNotifier {
       ));
     }
     data.jobs.add(j);
-    data.currentId = owner.id;
+    if (!shared) data.currentId = owner.id;
     _commit();
   }
 }

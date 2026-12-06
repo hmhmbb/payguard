@@ -255,4 +255,21 @@ void main() {
     expect(d.items[0].verdict, Verdict.violation);
     expect(d.items[0].missed, 168000);
   });
+
+  test('다른 폰에서 받은 일터를 합쳐도 화면이 잡은 객체는 그대로', () {
+    w.addProfile('직원', Role.worker);
+    final j = w.addJob(shopName: '가게', otherName: '', together: false);
+    contract(j);
+    now = DateTime(2026, 10, 1, 17);
+    w.clockIn(j);
+    final shift = j.shifts.single;
+    // 서버에서 받은 것처럼 JSON을 거쳐 새 객체를 만들고, 상대가 확인한 것으로 바꾼다
+    final remote = Job.fromJson(jsonDecode(jsonEncode(j.toJson())) as Map<String, dynamic>);
+    remote.shifts.single.ownerOk = true;
+    remote.shopName = '가게 (이름 바꿈)';
+    j.mergeFrom(remote);
+    expect(j.shifts.single, same(shift));
+    expect(shift.ownerOk, isTrue);
+    expect(j.shopName, '가게 (이름 바꿈)');
+  });
 }

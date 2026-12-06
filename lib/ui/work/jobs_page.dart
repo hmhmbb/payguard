@@ -106,7 +106,7 @@ class JobsPage extends StatelessWidget {
               onPressed: () async {
                 final code = await askText(context, '초대 코드 입력', '6자리 코드');
                 if (code == null || !context.mounted) return;
-                tryDo(context, () => work.join(code), done: '연결됐어요. 이제 맞손 모드예요');
+                await tryDoAsync(context, () => work.joinCode(code), done: '연결됐어요. 이제 맞손 모드예요');
               },
             ),
           ]);

@@ -96,6 +96,13 @@ class Contract {
 
   bool get bothOk => ownerOk != null && workerOk != null;
 
+  /// 다른 폰에서 바뀐 값을 같은 객체에 반영한다 (화면이 잡고 있는 참조를 살리기 위해)
+  void mergeFrom(Contract o) {
+    ownerOk = o.ownerOk;
+    workerOk = o.workerOk;
+    rejected = o.rejected;
+  }
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'createdAt': createdAt.toIso8601String(),
@@ -223,6 +230,19 @@ class Shift {
   EditRequest? request;
   final List<LogLine> log;
 
+  void mergeFrom(Shift o) {
+    start = o.start;
+    end = o.end;
+    breakMin = o.breakMin;
+    status = o.status;
+    ownerOk = o.ownerOk;
+    workerOk = o.workerOk;
+    request = o.request;
+    log
+      ..clear()
+      ..addAll(o.log);
+  }
+
   bool get open => status == ShiftStatus.active && !dayOff && end == null;
   bool get counted => status == ShiftStatus.active && !dayOff && end != null;
   DateTime get day => DateTime(start.year, start.month, start.day);
@@ -327,6 +347,13 @@ class Payslip {
   String? dispute;
   String? reply;
 
+  void mergeFrom(Payslip o) {
+    received = o.received;
+    status = o.status;
+    dispute = o.dispute;
+    reply = o.reply;
+  }
+
   int get gross => base + holiday + extra;
   int get deducted => deductions.values.fold(0, (a, b) => a + b);
   int get net => gross - deducted;
@@ -400,7 +427,7 @@ class Job {
         slips = slips ?? [];
 
   final String id;
-  final String shopName;
+  String shopName;
   String ownerName;
   String workerName;
   String? ownerId;
@@ -409,6 +436,36 @@ class Job {
   final List<Contract> contracts; // 만든 순서
   final List<Shift> shifts;
   final List<Payslip> slips; // 만든 순서
+
+  /// 다른 폰에서 받은 일터로 갱신. 같은 id의 계약·기록·명세서는 객체를 그대로 두고 값만 바꾼다.
+  void mergeFrom(Job o) {
+    shopName = o.shopName;
+    ownerName = o.ownerName;
+    workerName = o.workerName;
+    ownerId = o.ownerId;
+    workerId = o.workerId;
+    inviteCode = o.inviteCode;
+    _mergeList(contracts, o.contracts, (e) => e.id, (a, b) => a.mergeFrom(b));
+    _mergeList(shifts, o.shifts, (e) => e.id, (a, b) => a.mergeFrom(b));
+    _mergeList(slips, o.slips, (e) => e.id, (a, b) => a.mergeFrom(b));
+  }
+
+  static void _mergeList<T>(List<T> mine, List<T> theirs, String Function(T) id, void Function(T, T) merge) {
+    final old = {for (final e in mine) id(e): e};
+    final next = <T>[];
+    for (final e in theirs) {
+      final keep = old[id(e)];
+      if (keep == null) {
+        next.add(e);
+      } else {
+        merge(keep, e);
+        next.add(keep);
+      }
+    }
+    mine
+      ..clear()
+      ..addAll(next);
+  }
 
   bool get linked => ownerId != null && workerId != null;
   String get modeLabel => linked ? '맞손 모드' : (inviteCode != null ? '초대 대기' : '혼자 모드');

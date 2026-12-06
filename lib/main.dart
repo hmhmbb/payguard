@@ -9,6 +9,7 @@ import 'ui/info_page.dart';
 import 'ui/theme.dart';
 import 'ui/work/jobs_page.dart';
 import 'ui/work/start_page.dart';
+import 'work/cloud_store.dart';
 import 'work/work_models.dart';
 import 'work/work_state.dart';
 import 'work/work_store.dart';
@@ -16,7 +17,19 @@ import 'work/work_store.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
-  runApp(PayGuardApp(state: AppState(prefs), work: WorkState(LocalWorkStore(prefs))));
+  runApp(PayGuardApp(state: AppState(prefs), work: WorkState(await _openStore(prefs))));
+}
+
+/// Firebase 설정이 있으면 서버(Firestore)에, 없거나 연결에 실패하면 이 폰에만 저장한다
+Future<WorkStore> _openStore(SharedPreferences prefs) async {
+  if (CloudConfig.enabled) {
+    try {
+      return await CloudWorkStore.open().timeout(const Duration(seconds: 15));
+    } catch (e) {
+      debugPrint('Firebase 연결 실패, 이 폰에만 저장합니다: $e');
+    }
+  }
+  return LocalWorkStore(prefs);
 }
 
 class PayGuardApp extends StatelessWidget {

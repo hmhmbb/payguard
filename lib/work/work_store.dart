@@ -10,6 +10,18 @@ abstract class WorkStore {
   Future<void> save(WorkData data);
 }
 
+/// 다른 폰과 함께 쓰는 저장소 (구현: lib/work/cloud_store.dart의 CloudWorkStore)
+abstract class SharedWorkStore implements WorkStore {
+  /// 로그인한 계정 id. 이 폰의 프로필 id로 쓴다
+  String get accountId;
+
+  /// 다른 폰에서 일터가 바뀌면 불린다
+  void listen(void Function(List<Job> jobs) onJobs);
+
+  /// 초대 코드로 상대의 일터에 들어간다. 실패하면 WorkError
+  Future<void> join(String code, Profile me);
+}
+
 class LocalWorkStore implements WorkStore {
   LocalWorkStore(this._prefs);
   final SharedPreferences _prefs;

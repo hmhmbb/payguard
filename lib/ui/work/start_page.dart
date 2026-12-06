@@ -52,8 +52,12 @@ class _StartPageState extends State<StartPage> {
             const SizedBox(height: 20),
             BigButton(label: '시작하기', onPressed: _go),
             const SizedBox(height: 12),
-            const Text('지금은 이 폰에만 저장돼요. 사장님과 직원 프로필을 둘 다 만들어 바꿔 가며 볼 수 있어요.',
-                textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: C.muted, height: 1.5)),
+            Text(
+                widget.work.shared
+                    ? '상대도 PayGuard를 설치하면 초대 코드로 같은 일터를 함께 볼 수 있어요.'
+                    : '지금은 이 폰에만 저장돼요. 사장님과 직원 프로필을 둘 다 만들어 바꿔 가며 볼 수 있어요.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 12, color: C.muted, height: 1.5)),
             if (!widget.adding)
               TextButton(
                 onPressed: () => tryDo(context, widget.work.addDemo),
@@ -102,6 +106,8 @@ void showProfiles(BuildContext context, WorkState work) => showModalBottomSheet<
                 work.switchTo(p);
               },
             ),
+          // Firebase 모드는 계정 하나에 프로필 하나
+          if (!work.shared)
           ListTile(
             leading: const Icon(Icons.person_add_rounded, color: C.muted),
             title: const Text('프로필 추가'),

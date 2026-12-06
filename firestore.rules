@@ -1,0 +1,54 @@
+rules_version = '2';
+
+// PayGuard Firestore 보안 규칙
+// Firebase 콘솔 → Firestore → 규칙 탭에 그대로 붙여 넣고 [게시]
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // 내 프로필은 나만
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /jobs/{jobId} {
+      function me() { return request.auth.uid; }
+      function member() { return me() in resource.data.members; }
+
+      // 초대 코드로 들어오는 경우: 비어 있는 자리에 나를 넣고, 코드는 한 번 쓰면 지운다
+      function joining() {
+        let before = resource.data;
+        let after = request.resource.data;
+        return before.inviteCode != null
+          && after.joinCode == before.inviteCode
+          && after.inviteCode == null
+          && after.members == before.members.concat([me()])
+          && after.diff(before).affectedKeys()
+               .hasOnly(['members', 'ownerId', 'workerId', 'ownerName', 'workerName', 'inviteCode', 'joinCode'])
+          && ((before.ownerId == null && after.ownerId == me() && after.workerId == before.workerId)
+              || (before.workerId == null && after.workerId == me() && after.ownerId == before.ownerId));
+      }
+
+      allow read: if signedIn() && member();
+      allow create: if signedIn() && request.resource.data.members == [me()];
+      // 참여자는 고칠 수 있지만 참여자 목록은 못 바꾼다
+      allow update: if signedIn()
+        && ((member() && request.resource.data.members == resource.data.members) || joining());
+      // 혼자 쓰는 일터만 지울 수 있다
+      allow delete: if signedIn() && resource.data.members == [me()];
+    }
+
+    match /invites/{code} {
+      // 코드를 아는 사람만 하나씩 읽을 수 있고 목록 조회는 막는다
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.by == request.auth.uid
+        && request.auth.uid in getAfter(/databases/$(db)/documents/jobs/$(request.resource.data.jobId)).data.members
+        && getAfter(/databases/$(db)/documents/jobs/$(request.resource.data.jobId)).data.inviteCode == code;
+      allow delete: if signedIn();
+    }
+  }
+}
